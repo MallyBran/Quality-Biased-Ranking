@@ -1,52 +1,48 @@
+import gzip
 import numpy as np
 import pytrec_eval
 from scipy import stats
-import os
 
 def load_qrels(path):
     qrels = {}
-    with open(path) as f:
-        for line in f:
-            parts = line.strip().split()
-            if len(parts) < 4:
-                continue
-            qid, _, docno, rel = parts
-            qrels.setdefault(qid, {})[docno] = int(rel)
+    f = gzip.open(path, "rt") 
+
+    for line in f:
+        parts = line.strip().split()
+        if len(parts) < 4:
+            continue
+        qid, _, docno, rel = parts
+        qrels.setdefault(qid, {})[docno] = int(rel)
+    f.close()
     return qrels
 
 def load_run(path):
     run = {}
-
-    with open(path) as f:
-        for line in f:
-            parts = line.strip().split()
-            
-            if len(parts) < 6:
-                continue
-            qid, _, docno, _, score, _ = parts
-            run.setdefault(qid, {})[docno] = float(score)
-
+    f = open(path)
+    for line in f:
+        parts = line.strip().split()
+        if len(parts) < 6:
+            continue
+        qid, _, docno, _, score, _ = parts
+        run.setdefault(qid, {})[docno] = float(score)
+    f.close()
+    
     return run
 
-#make sure to make the paths specified in other files
-qrels_path    = "./data/test/qrels.txt"
-bm25_run_path = "out_test/run.txt"
-qb_run_path   = "out_test/run_qb.txt"
 
+qrels      = load_qrels("qrels.trec10.main_web.gz")
+bm25_run   = load_run("out_wt10g/run_bm25.txt")
+qb_run     = load_run("out_wt10g/quality_biased_run.txt")
 
-
-qrels    = load_qrels(qrels_path)
-bm25_run = load_run(bm25_run_path)
-qb_run   = load_run(qb_run_path)
-
-METRICS      = ("ndcg_cut_10", "map", "recip_rank")
+METRICS  = ("ndcg_cut_10", "map", "recip_rank")
 evaluator    = pytrec_eval.RelevanceEvaluator(qrels, set(METRICS))
 bm25_results = evaluator.evaluate(bm25_run)
 qb_results   = evaluator.evaluate(qb_run)
 
 all_queries = sorted(set(bm25_results) & set(qb_results))
 
-print(f"{'Metric':<20} {'BM25':>10} {'QB':>10} {'Diff':>8} {'p-val':>10}")
+
+print(f"{'Metric':<20} {'BM25':>10} {'QB':>10} {'Diff':>8} {'p-val':>10}")  #for readability the output is spaced
 
 
 for metric in METRICS:
